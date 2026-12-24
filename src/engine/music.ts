@@ -122,7 +122,7 @@ export class MusicEngine {
   public playInteraction(kind: 'fireplace' | 'window' | 'cat' | 'tree' | 'cocoa' | 'sparkle') {
     if (!this.ctx || this.muted) return;
     if (kind === 'fireplace') {
-      this.triggerCrackle(2.0);
+      this.musicBox(NOTE_FREQ.D4, 0.08, undefined, 1.5);
     } else if (kind === 'window') {
       this.musicBox(NOTE_FREQ.D6, 0.08, undefined, 1.6);
     } else if (kind === 'tree') {
@@ -178,51 +178,66 @@ export class MusicEngine {
     master.gain.value = 0.0;
     master.connect(ctx.destination);
 
+    // Soft limiter/compressor to guarantee zero digital clipping or speaker crackle
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -14;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 8;
+    compressor.attack.value = 0.004;
+    compressor.release.value = 0.25;
+    compressor.connect(master);
+
     // Warm master low-pass to round off any harshness
     const warmFilter = ctx.createBiquadFilter();
     warmFilter.type = 'lowpass';
-    warmFilter.frequency.value = 2600;
-    warmFilter.connect(master);
+    warmFilter.frequency.value = 2200;
+    warmFilter.connect(compressor);
 
     // Lush stereo hall reverb
     const convolver = ctx.createConvolver();
-    convolver.buffer = this.createReverbImpulse(ctx, 2.6, 2.4);
+    convolver.buffer = this.createReverbImpulse(ctx, 2.4, 2.6);
     const wetGain = ctx.createGain();
-    wetGain.gain.value = 0.42;
+    wetGain.gain.value = 0.28;
     convolver.connect(wetGain);
     wetGain.connect(warmFilter);
 
     const dryGain = ctx.createGain();
-    dryGain.gain.value = 0.75;
+    dryGain.gain.value = 0.68;
     dryGain.connect(warmFilter);
 
-    // Pre-generate 2s brown noise buffer for fireplace crackle & warm room tone
+    // Pre-generate 2s seamlessly crossfaded brown noise buffer for warm room tone
     const len = ctx.sampleRate * 2;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buf.getChannelData(0);
     let lastOut = 0;
     for (let i = 0; i < len; i++) {
       const white = Math.random() * 2 - 1;
-      data[i] = (lastOut + 0.03 * white) / 1.03;
+      data[i] = (lastOut + 0.025 * white) / 1.025;
       lastOut = data[i];
-      data[i] *= 2.5;
+      data[i] *= 1.8;
+    }
+    // Seamless loop crossfade on edges so buffer never clicks at loop boundary
+    const fadeLen = Math.min(4096, Math.floor(len / 8));
+    for (let i = 0; i < fadeLen; i++) {
+      const t = i / fadeLen;
+      data[i] = data[i] * t + data[len - fadeLen + i] * (1 - t);
     }
 
-    // Continuous warm hearth rumble
+    // Continuous warm hearth rumble (zero harsh crackle pops)
     const fireSrc = ctx.createBufferSource();
     fireSrc.buffer = buf;
     fireSrc.loop = true;
 
     const fireFilter = ctx.createBiquadFilter();
     fireFilter.type = 'lowpass';
-    fireFilter.frequency.value = 300;
+    fireFilter.frequency.value = 220;
 
     const fireGain = ctx.createGain();
     fireGain.gain.value = 0.0;
 
     fireSrc.connect(fireFilter);
     fireFilter.connect(fireGain);
-    fireGain.connect(master);
+    fireGain.connect(compressor);
     fireSrc.start();
 
     this.ctx = ctx;
@@ -326,7 +341,7 @@ export class MusicEngine {
       const dur = 0.27;
 
       const osc = this.ctx.createOscillator();
-      osc.type = 'sawtooth';
+      osc.type = 'triangle';
       osc.frequency.setValueAtTime(b.pitchStart, start);
       osc.frequency.exponentialRampToValueAtTime(b.pitchEnd, start + dur);
 
@@ -374,30 +389,6 @@ export class MusicEngine {
     }
   }
 
-  private triggerCrackle(strength = 1.0) {
-    if (!this.ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
-    const now = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
-
-    const hp = this.ctx.createBiquadFilter();
-    hp.type = 'bandpass';
-    hp.frequency.value = 1600 + Math.random() * 1800;
-    hp.Q.value = 1.6;
-
-    const gain = this.ctx.createGain();
-    const peak = (0.03 + Math.random() * 0.04) * strength;
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(peak, now + 0.006);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05 + Math.random() * 0.04);
-
-    src.connect(hp);
-    hp.connect(gain);
-    gain.connect(this.masterGain);
-
-    src.start(now, Math.random() * 1.5, 0.11);
-  }
-
   public tick(params: {
     t: number;
     bulbsLit: number;
@@ -405,7 +396,7 @@ export class MusicEngine {
     logPop: boolean;
     santaHoHo?: boolean;
   }): AudioTickInfo {
-    const { t, fireIntensity, logPop, santaHoHo } = params;
+    const { t, fireIntensity, santaHoHo } = params;
 
     if (santaHoHo) {
       this.playHoHoHo();
@@ -447,18 +438,10 @@ export class MusicEngine {
       this.currentNote = '—';
     }
 
-    // Fireplace room tone & crackle
+    // Warm hearth room tone (clean & smooth, no static crackle)
     if (this.ctx && this.fireGain) {
-      const targetFire = this.muted ? 0 : fireIntensity * 0.095;
-      this.fireGain.gain.setTargetAtTime(targetFire, this.ctx.currentTime, 0.18);
-    }
-
-    if (!this.muted && fireIntensity > 0.25) {
-      if (logPop) {
-        this.triggerCrackle(1.6);
-      } else if (Math.random() < 0.035 * fireIntensity) {
-        this.triggerCrackle(0.65);
-      }
+      const targetFire = this.muted ? 0 : fireIntensity * 0.055;
+      this.fireGain.gain.setTargetAtTime(targetFire, this.ctx.currentTime, 0.2);
     }
 
     return { currentNote: this.currentNote };
