@@ -239,8 +239,8 @@ export function App() {
       />
 
       {/* Centered Cinema LED Matrix Frame */}
-      <main className="relative z-10 flex-1 min-h-0 p-2.5 sm:p-5 flex flex-col items-center justify-center">
-        <section className="relative w-full h-full max-w-[960px] flex flex-col min-w-0 min-h-0 bg-[#07090c]/95 border border-white/12 rounded-2xl overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.75)]">
+      <main className="relative z-10 flex-1 min-h-0 p-2.5 sm:p-5 flex flex-col items-center justify-center overflow-y-auto sm:overflow-hidden">
+        <section className="relative w-full h-auto sm:h-full max-w-[960px] flex flex-col min-w-0 sm:min-h-0 bg-[#07090c]/95 border border-white/12 rounded-2xl overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.75)]">
           {/* Top Telemetry HUD */}
           <div className="relative z-20 flex items-center justify-between px-3.5 py-2.5 bg-[#0b0d10]/85 backdrop-blur-md border-b border-white/[0.08] shrink-0">
             <div className="font-mono tabular-nums text-[11px] sm:text-xs text-slate-300 tracking-tight flex items-center gap-2">
@@ -309,7 +309,7 @@ export function App() {
           {/* Canvas Viewport hugging 220:150 aspect ratio */}
           <div
             ref={viewportRef}
-            className="relative flex-1 min-h-0 flex items-center justify-center bg-[#06080b] p-1.5 sm:p-2 overflow-hidden"
+            className="relative aspect-[220/150] sm:aspect-auto sm:flex-1 sm:min-h-0 flex items-center justify-center bg-[#06080b] p-1.5 sm:p-2 overflow-hidden"
           >
             <div
               ref={containerRef}
@@ -330,9 +330,9 @@ export function App() {
                 </div>
               )}
 
-              {/* On-Screen Customizable Greeting Overlay */}
+              {/* On-Screen Customizable Greeting Overlay (Desktop/Tablet only so phone canvas stays 100% clear) */}
               <div
-                className={`pointer-events-none absolute inset-0 flex items-center justify-center p-4 transition-all duration-1000 ${
+                className={`hidden sm:flex pointer-events-none absolute inset-0 items-center justify-center p-4 transition-all duration-1000 ${
                   showGreeting
                     ? 'opacity-100 translate-y-0 scale-100'
                     : 'opacity-0 translate-y-3 scale-[0.98]'
@@ -356,6 +356,27 @@ export function App() {
               </div>
             </div>
           </div>
+
+          {/* Mobile Greeting Card below the canvas (never covers the scene on phones) */}
+          {showGreeting && (
+            <div className="sm:hidden px-3 py-3 bg-[#090c11] border-t border-white/[0.07]">
+              <div
+                className={`w-full bg-[#0b0d10]/90 border ${preset.borderClass} ${preset.glowClass} rounded-xl px-4 py-3 text-center`}
+              >
+                <div
+                  className={`font-mono text-[10px] uppercase tracking-[0.2em] ${preset.badgeClass} mb-1`}
+                >
+                  {message.to}
+                </div>
+                <p className="text-xs text-slate-100/95 leading-relaxed whitespace-pre-line font-normal">
+                  {message.msg}
+                </p>
+                <div className={`mt-2 font-mono text-[11px] ${preset.signatureClass}`}>
+                  {message.from}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Interactive 30s Timeline Scrubber */}
           <div
