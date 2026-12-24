@@ -25,6 +25,7 @@ export interface StoryState {
   emberGlow: number;
   sparkProgress: number; // -1 when inactive, 0..1 when zipping
   bulbsLit: number; // 0..88
+  bulbBrightness: number; // 0..1
   starGlow: number; // 0..1
   steamStrength: number; // 0..1
   snowCount: number;
@@ -227,6 +228,7 @@ export class LivingRoomEngine {
     let emberGlow = 0.08;
     let sparkProgress = -1;
     let bulbsLit = 0;
+    let bulbBrightness = 1.0;
     let starGlow = 0.0;
     let steamStrength = 0.0;
     let logPop = false;
@@ -294,15 +296,17 @@ export class LivingRoomEngine {
       steamStrength = lerp(1.0, 0.65, settle);
       activeFn = settle < 0.5 ? 'levels()' : 'snow()';
     } else {
-      // 27-30s: Warm Starlight & Twinkling Lights (lights stay ON!)
-      beat = 'warm starlight';
+      // 27-30s: Gently dim lights, fire & warmth to a peaceful ending
+      beat = 'goodnight & moonlight';
+      const dim = smoothstep(0.0, 1.0, (t - 27.0) / 3.0);
       bulbsLit = TOTAL_BULBS;
-      starGlow = 1.0;
-      fireIntensity = 0.62 + 0.08 * Math.sin(t * 5.2);
-      emberGlow = 0.68 + 0.1 * Math.sin(t * 4.5);
-      warmth = 0.58;
-      moonlight = 0.48;
-      steamStrength = 0.6;
+      bulbBrightness = lerp(1.0, 0.14, dim);
+      starGlow = lerp(1.0, 0.18, dim);
+      fireIntensity = lerp(0.68, 0.05, dim);
+      emberGlow = lerp(0.72, 0.10, dim) * (0.85 + 0.15 * Math.sin(t * 4.5));
+      warmth = lerp(0.62, 0.04, dim);
+      moonlight = lerp(0.45, 0.96, dim);
+      steamStrength = lerp(0.65, 0.0, dim);
       activeFn = t < 28.5 ? 'dots()' : 'story()';
     }
 
@@ -318,6 +322,7 @@ export class LivingRoomEngine {
       emberGlow,
       sparkProgress,
       bulbsLit,
+      bulbBrightness,
       starGlow,
       steamStrength,
       snowCount: this.snowflakes.length,
@@ -1118,7 +1123,7 @@ export class LivingRoomEngine {
     // Draw lit fairy bulbs
     for (let i = 0; i < state.bulbsLit; i++) {
       const b = this.bulbs[i];
-      let twinkle = 0.82 + 0.18 * Math.sin(state.t * 5.2 + i * 1.7);
+      let twinkle = (0.82 + 0.18 * Math.sin(state.t * 5.2 + i * 1.7)) * state.bulbBrightness;
       if (rippleActive && i >= 24 && i <= 63) {
         const wavePos = 24 + (rippleAge / 1.5) * 40;
         const dist = Math.abs(i - wavePos);

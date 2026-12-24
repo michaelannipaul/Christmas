@@ -357,26 +357,36 @@ export function App() {
             </div>
           </div>
 
-          {/* Mobile Greeting Card below the canvas (never covers the scene on phones) */}
-          {showGreeting && (
-            <div className="sm:hidden px-3 py-3 bg-[#090c11] border-t border-white/[0.07]">
-              <div
-                className={`w-full bg-[#0b0d10]/90 border ${preset.borderClass} ${preset.glowClass} rounded-xl px-4 py-3 text-center`}
-              >
+          {/* Mobile Greeting Card below the canvas (smooth 1s expand + fade, never covers scene) */}
+          <div
+            className={`sm:hidden grid transition-all duration-1000 ease-in-out ${
+              showGreeting
+                ? 'grid-rows-[1fr] opacity-100'
+                : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="px-3 py-3 bg-[#090c11] border-t border-white/[0.07]">
                 <div
-                  className={`font-mono text-[10px] uppercase tracking-[0.2em] ${preset.badgeClass} mb-1`}
+                  className={`w-full bg-[#0b0d10]/90 border ${preset.borderClass} ${preset.glowClass} rounded-xl px-4 py-3 text-center transition-transform duration-1000 ease-out ${
+                    showGreeting ? 'translate-y-0' : 'translate-y-2'
+                  }`}
                 >
-                  {message.to}
-                </div>
-                <p className="text-xs text-slate-100/95 leading-relaxed whitespace-pre-line font-normal">
-                  {message.msg}
-                </p>
-                <div className={`mt-2 font-mono text-[11px] ${preset.signatureClass}`}>
-                  {message.from}
+                  <div
+                    className={`font-mono text-[10px] uppercase tracking-[0.2em] ${preset.badgeClass} mb-1`}
+                  >
+                    {message.to}
+                  </div>
+                  <p className="text-xs text-slate-100/95 leading-relaxed whitespace-pre-line font-normal">
+                    {message.msg}
+                  </p>
+                  <div className={`mt-2 font-mono text-[11px] ${preset.signatureClass}`}>
+                    {message.from}
+                  </div>
                 </div>
               </div>
             </div>
-          )}
+          </div>
 
           {/* Interactive 30s Timeline Scrubber */}
           <div
