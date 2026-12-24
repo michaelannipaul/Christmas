@@ -330,12 +330,12 @@ export function App() {
                 </div>
               )}
 
-              {/* On-Screen Customizable Greeting Overlay (Upper Center so foreground Santa & gifts stay clear) */}
+              {/* On-Screen Customizable Greeting Overlay */}
               <div
-                className={`pointer-events-none absolute inset-0 flex items-start justify-center pt-3 sm:pt-5 px-4 transition-all duration-1000 ${
+                className={`pointer-events-none absolute inset-0 flex items-center justify-center p-4 transition-all duration-1000 ${
                   showGreeting
                     ? 'opacity-100 translate-y-0 scale-100'
-                    : 'opacity-0 -translate-y-2 scale-[0.98]'
+                    : 'opacity-0 translate-y-3 scale-[0.98]'
                 }`}
               >
                 <div
