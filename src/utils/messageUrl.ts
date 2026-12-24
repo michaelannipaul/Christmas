@@ -1,5 +1,8 @@
 import { DEFAULT_MESSAGE, MOOD_PRESETS, type GreetingMessage, type MoodPresetId } from '../config/defaultMessage';
 
+const PRESET_LIST: MoodPresetId[] = ['cozy-winter', 'midnight-blue', 'golden-embers'];
+const SEP = '\x1f';
+
 function toBase64Url(str: string): string {
   const bytes = new TextEncoder().encode(str);
   let bin = '';
@@ -29,13 +32,27 @@ export function readMessageFromUrl(): GreetingMessage {
     // 1. Check Base64 hash (#m=...)
     const hash = window.location.hash;
     if (hash && hash.startsWith('#m=')) {
-      const raw = hash.slice(3);
-      const decoded = JSON.parse(fromBase64Url(raw));
+      const text = fromBase64Url(hash.slice(3));
+
+      // Support legacy JSON format if previously shared
+      if (text.startsWith('{')) {
+        const decoded = JSON.parse(text);
+        return {
+          to: typeof decoded.to === 'string' && decoded.to.trim() ? decoded.to : DEFAULT_MESSAGE.to,
+          msg: typeof decoded.msg === 'string' && decoded.msg.trim() ? decoded.msg : DEFAULT_MESSAGE.msg,
+          from: typeof decoded.from === 'string' && decoded.from.trim() ? decoded.from : DEFAULT_MESSAGE.from,
+          preset: isValidPreset(decoded.preset) ? decoded.preset : DEFAULT_MESSAGE.preset,
+        };
+      }
+
+      // Compact delimited format: <presetIdx>\x1f<to>\x1f<msg>\x1f<from>
+      const [pStr = '0', to = '', msg = '', from = ''] = text.split(SEP);
+      const preset = PRESET_LIST[Number(pStr)] ?? DEFAULT_MESSAGE.preset;
       return {
-        to: typeof decoded.to === 'string' && decoded.to.trim() ? decoded.to : DEFAULT_MESSAGE.to,
-        msg: typeof decoded.msg === 'string' && decoded.msg.trim() ? decoded.msg : DEFAULT_MESSAGE.msg,
-        from: typeof decoded.from === 'string' && decoded.from.trim() ? decoded.from : DEFAULT_MESSAGE.from,
-        preset: isValidPreset(decoded.preset) ? decoded.preset : DEFAULT_MESSAGE.preset,
+        to: to.trim() ? to : DEFAULT_MESSAGE.to,
+        msg: msg.trim() ? msg : DEFAULT_MESSAGE.msg,
+        from: from.trim() ? from : DEFAULT_MESSAGE.from,
+        preset,
       };
     }
 
@@ -61,15 +78,26 @@ export function readMessageFromUrl(): GreetingMessage {
 }
 
 export function buildShareableUrl(message: GreetingMessage): string {
-  const payload = JSON.stringify({
-    to: message.to,
-    msg: message.msg,
-    from: message.from,
-    preset: message.preset,
-  });
-  const encoded = toBase64Url(payload);
   const url = new URL(window.location.href);
   url.search = '';
-  url.hash = `m=${encoded}`;
+
+  const pIdx = Math.max(0, PRESET_LIST.indexOf(message.preset));
+  const to = message.to === DEFAULT_MESSAGE.to ? '' : message.to;
+  const msg = message.msg === DEFAULT_MESSAGE.msg ? '' : message.msg;
+  const from = message.from === DEFAULT_MESSAGE.from ? '' : message.from;
+
+  // If everything matches the default, return the clean base URL
+  if (pIdx === 0 && !to && !msg && !from) {
+    url.hash = '';
+    return url.toString();
+  }
+
+  // Trim trailing empty segments for shortest possible URL
+  const parts = [String(pIdx), to, msg, from];
+  while (parts.length > 1 && parts[parts.length - 1] === '') {
+    parts.pop();
+  }
+
+  url.hash = `m=${toBase64Url(parts.join(SEP))}`;
   return url.toString();
 }
